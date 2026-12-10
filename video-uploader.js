@@ -14,13 +14,13 @@ el('upload').addEventListener('submit',async e=>{
   const id=crypto.randomUUID().replaceAll('-','')+'.'+ext;
   const types={mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',mkv:'video/x-matroska',avi:'video/x-msvideo',m4v:'video/x-m4v',mpeg:'video/mpeg',mpg:'video/mpeg',ogv:'video/ogg','3gp':'video/3gpp','3g2':'video/3gpp2',wmv:'video/x-ms-wmv',flv:'video/x-flv',ts:'video/mp2t',mts:'video/mp2t',m2ts:'video/mp2t'};
   el('status').textContent='Uploading…';
-  const blob=await upload('mallabs-videos/'+id,file,{
+  await upload('mallabs-videos/'+id,file,{
    access:'public',contentType:types[ext],handleUploadUrl:'/api/video-upload',multipart:file.size>=100*1024*1024,
    clientPayload:JSON.stringify({password:el('password').value,size:file.size}),
    onUploadProgress:({percentage})=>{const pct=Math.min(99,Math.round(percentage));el('progress').value=pct;el('status').textContent=pct===99?'Finishing upload…':'Uploading… '+pct+'%';}
   });
   const watch=new URL('/watch/'+id,location.origin).href;
-  el('watch').value=watch;el('direct').value=blob.url;el('preview').href=watch;
+  el('watch').value=watch;el('direct').value=new URL('/video/'+id,'https://www.mallabs.co.za').href;el('preview').href=watch;
   el('progress').value=100;el('status').textContent='Upload complete.';el('result').hidden=false;
  }catch(error){el('status').textContent=error.message||'Upload failed.';}
  finally{el('submit').disabled=false;el('file').disabled=false;el('password').disabled=false;}
