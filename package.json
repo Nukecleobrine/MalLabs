@@ -5,5 +5,11 @@
   "type": "module",
   "dependencies": {
     "@vercel/blob": "2.9.0"
+  },
+  "scripts": {
+    "build": "esbuild video-uploader.js --bundle --platform=browser --format=esm --minify --outfile=dist/video-uploader.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
   }
 }
