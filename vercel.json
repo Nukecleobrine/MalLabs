@@ -127,8 +127,16 @@
       }
     },
     {
-      "src": "/video/([a-f0-9]{32}\\.[a-z0-9]{2,5})/?",
-      "dest": "/api/video-upload.js?id=$1"
+      "src": "/video/([a-f0-9]{32}\\.(?:mp4|webm|mov|mkv|avi|m4v|mpeg|mpg|ogv|3gp|3g2|wmv|flv|ts|mts|m2ts))/?",
+      "dest": "https://cxq8n999vrkmoisl.public.blob.vercel-storage.com/mallabs-videos/$1",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow, noarchive",
+        "X-Content-Type-Options": "nosniff"
+      }
     },
     {
       "src": "/api/video-upload",
