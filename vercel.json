@@ -48,6 +48,18 @@
     {
       "src": "sitemap.xml",
       "use": "@vercel/static"
+    },
+    {
+      "src": "videoplayer.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "watch.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "api/video-upload.js",
+      "use": "@vercel/node"
     }
   ],
   "routes": [
@@ -90,10 +102,30 @@
     {
       "src": "/sitemap",
       "dest": "/sitemap.xml"
+    },
+    {
+      "src": "/videoplayer/?",
+      "dest": "/videoplayer.html",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow, noarchive",
+        "Referrer-Policy": "no-referrer"
+      }
+    },
+    {
+      "src": "/watch/[a-f0-9]{32}\\.[a-z0-9]{2,5}/?",
+      "dest": "/watch.html",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow, noarchive",
+        "Referrer-Policy": "no-referrer"
+      }
+    },
+    {
+      "src": "/video/([a-f0-9]{32}\\.[a-z0-9]{2,5})/?",
+      "dest": "/api/video-upload.js?id=$1"
+    },
+    {
+      "src": "/api/video-upload",
+      "dest": "/api/video-upload.js"
     }
   ]
 }
- 
-
-
-
