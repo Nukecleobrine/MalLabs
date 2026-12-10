@@ -1,7 +1,7 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { issueSignedToken, presignUrl } from '@vercel/blob';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { handleUpload } from '@vercel/blob/client';
 
-const MAX=500*1024*1024;
+const MAX=1024*1024*1024;
 const extensions=new Set(['mp4','webm','mov','mkv','avi','m4v','mpeg','mpg','ogv','3gp','3g2','wmv','flv','ts','mts','m2ts']);
 const types=['video/*','application/ogg','application/mp4','application/octet-stream','application/vnd.rn-realmedia'];
 const digest=value=>createHash('sha256').update(value,'utf8').digest();
@@ -25,24 +25,26 @@ export default async function handler(req,res){
  }
  if(req.method!=='POST'){res.setHeader('Allow','GET, HEAD, POST');return res.status(405).json({error:'Method not allowed.'});}
  const secret=process.env.VIDEO_UPLOAD_PASSWORD;
- if(!store||!secret||secret.length<24)return res.status(503).json({error:'Video storage is not configured. The site owner must connect a public Blob store and configure an upload password of at least 24 characters.'});
+ const token=process.env.BLOB_READ_WRITE_TOKEN;
+ if(!store||!token||!secret||secret.length<24)return res.status(503).json({error:'Video storage is not configured.'});
  let body;
  try{body=typeof req.body==='string'?JSON.parse(req.body):req.body;}
  catch{return res.status(400).json({error:'Invalid request.'});}
- if(typeof body?.password!=='string'||body.password.length>1024||!timingSafeEqual(digest(body.password),digest(secret)))return res.status(403).json({error:'Incorrect upload password.'});
- const ext=typeof body.name==='string'?body.name.split('.').pop().toLowerCase():'';
- if(!extensions.has(ext))return res.status(400).json({error:'Unsupported video file extension.'});
- if(!Number.isSafeInteger(body.size)||body.size<1||body.size>MAX)return res.status(400).json({error:'File must be between 1 byte and 500 MiB.'});
- const id=randomBytes(16).toString('hex')+'.'+ext;
- const pathname='mallabs-videos/'+id;
- const validUntil=Date.now()+60*60*1000;
  try{
-  const constraints={allowedContentTypes:types,maximumSizeInBytes:body.size};
-  const token=await issueSignedToken({pathname,operations:['put'],validUntil,...constraints});
-  const {presignedUrl}=await presignUrl(token,{operation:'put',pathname,access:'public',validUntil,...constraints,addRandomSuffix:false,allowOverwrite:false});
-  return res.status(200).json({uploadUrl:presignedUrl,id,publicUrl:publicUrl(store,id)});
+  const result=await handleUpload({body,request:req,token,
+   onBeforeGenerateToken:async(pathname,clientPayload)=>{
+    let payload;
+    try{payload=JSON.parse(clientPayload||'{}');}catch{throw new Error('Invalid upload request.');}
+    if(typeof payload.password!=='string'||payload.password.length>1024||!timingSafeEqual(digest(payload.password),digest(secret)))throw new Error('Incorrect upload password.');
+    if(typeof pathname!=='string'||!/^mallabs-videos\/[a-f0-9]{32}\.[a-z0-9]{2,5}$/.test(pathname)||!extensions.has(pathname.split('.').pop()))throw new Error('Unsupported video path.');
+    if(!Number.isSafeInteger(payload.size)||payload.size<1||payload.size>MAX)throw new Error('File must be between 1 byte and 1 GiB.');
+    return {allowedContentTypes:types,maximumSizeInBytes:payload.size,validUntil:Date.now()+4*60*60*1000,addRandomSuffix:false,allowOverwrite:false};
+   },
+   onUploadCompleted:async()=>{}
+  });
+  return res.status(200).json(result);
  }catch(error){
-  console.error('Video storage signing failed:',error?.name||'Error');
-  return res.status(503).json({error:'Unable to prepare upload. Check that a public Vercel Blob store is connected to this project.'});
+  const safe=['Incorrect upload password.','Invalid upload request.','Unsupported video path.','File must be between 1 byte and 1 GiB.'];
+  return res.status(400).json({error:safe.includes(error?.message)?error.message:'Video upload authorization failed.'});
  }
 }
