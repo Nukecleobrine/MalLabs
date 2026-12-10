@@ -5,28 +5,15 @@ const MAX=1024*1024*1024;
 const extensions=new Set(['mp4','webm','mov','mkv','avi','m4v','mpeg','mpg','ogv','3gp','3g2','wmv','flv','ts','mts','m2ts']);
 const types=['video/*','application/ogg','application/mp4','application/octet-stream','application/vnd.rn-realmedia'];
 const digest=value=>createHash('sha256').update(value,'utf8').digest();
-function storeId(){
- const value=(process.env.BLOB_STORE_ID||process.env.BLOB_READ_WRITE_TOKEN?.split('_')[3]||'').replace(/^store_/i,'').toLowerCase();
- return /^[a-z0-9]+$/.test(value)?value:null;
-}
-function publicUrl(store,id){return 'https://'+store+'.public.blob.vercel-storage.com/mallabs-videos/'+id;}
 
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');
  res.setHeader('X-Content-Type-Options','nosniff');
- const store=storeId();
- if(req.method==='GET'||req.method==='HEAD'){
-  const id=req.query?.id;
-  if(typeof id!=='string'||!(/^[a-f0-9]{32}\.[a-z0-9]{2,5}$/).test(id)||!extensions.has(id.split('.').pop()))return res.status(404).end();
-  if(!store)return res.status(503).end();
-  res.setHeader('Location',publicUrl(store,id));
-  return res.status(307).end();
- }
- if(req.method!=='POST'){res.setHeader('Allow','GET, HEAD, POST');return res.status(405).json({error:'Method not allowed.'});}
+ if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({error:'Method not allowed.'});}
  const secret=process.env.VIDEO_UPLOAD_PASSWORD;
  const token=process.env.BLOB_READ_WRITE_TOKEN;
- if(!store||!token||!secret||secret.length<24)return res.status(503).json({error:'Video storage is not configured.'});
+ if(!token||!secret||secret.length<24)return res.status(503).json({error:'Video storage is not configured.'});
  let body;
  try{body=typeof req.body==='string'?JSON.parse(req.body):req.body;}
  catch{return res.status(400).json({error:'Invalid request.'});}
