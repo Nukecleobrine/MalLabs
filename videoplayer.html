@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Video Upload | Mal Labs</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#0a0b0e;color:#ebedf0}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}main{width:min(100%,580px);padding:clamp(22px,5vw,38px);border:1px solid #30343a;border-radius:16px;background:#14171c}h1{font-size:1.8rem;margin:0 0 8px}p{color:#b8bec8;line-height:1.5}label{display:block;margin:18px 0 8px;font-weight:600}input,button{font:inherit}input{width:100%;padding:12px;border:1px solid #424952;border-radius:8px;background:#0c0e12;color:inherit}input[type=file]{padding:12px}button{border:1px solid #526b61;background:#a4edc2;color:#102319;border-radius:8px;padding:11px 15px;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:wait}#submit{width:100%;margin-top:22px}progress{width:100%;margin-top:18px;accent-color:#a4edc2}#status{min-height:1.5em;overflow-wrap:anywhere}.links{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}a{color:#a4edc2}small{color:#b8bec8}hr{border:0;border-top:1px solid #30343a;margin:24px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Video upload</h1>
+<p>Upload a video and share a link that opens directly in a video player. No account is required to watch.</p>
+<form id="upload" method="post">
+<label for="password">Upload password</label>
+<input id="password" type="password" autocomplete="current-password" required>
+<label for="file">Video file</label>
+<input id="file" type="file" accept="video/*,.mp4,.webm,.mov,.mkv,.avi,.m4v,.mpeg,.mpg,.ogv,.3gp,.3g2,.wmv,.flv,.ts,.mts,.m2ts" required>
+<p><small>Up to 500 MiB per file. MP4 (H.264/AAC) is recommended for playback on most devices. Upload only videos you have permission to share. Anyone with the link can watch or save the file.</small></p>
+<button id="submit" type="submit">Upload video</button>
+<progress id="progress" max="100" value="0" hidden></progress>
+<p id="status" role="status" aria-live="polite"></p>
+</form>
+<section id="result" hidden>
+<hr>
+<label for="watch">Autoplay link</label>
+<div class="links"><input id="watch" type="url" readonly><button type="button" data-copy="watch">Copy</button></div>
+<p><a id="preview" target="_blank" rel="noopener noreferrer">Open video</a></p>
+<label for="direct">Direct video file URL</label>
+<div class="links"><input id="direct" type="url" readonly><button type="button" data-copy="direct">Copy</button></div>
+<p><small>The direct URL contains only the video file, not an HTML page. Browsers may block sound until the viewer interacts.</small></p>
+</section>
+<noscript><p>JavaScript is required to upload videos.</p></noscript>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const MAX=500*1024*1024;
+function transfer(url,file){
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();
+  xhr.open('PUT',url);
+  xhr.upload.onprogress=e=>{if(e.lengthComputable){const pct=Math.min(99,Math.round(e.loaded/e.total*100));el('progress').value=pct;el('status').textContent='Uploading… '+pct+'%';}};
+  xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve(xhr.responseText):reject(new Error('Storage rejected the upload (HTTP '+xhr.status+').'));
+  xhr.onerror=()=>reject(new Error('Connection to video storage failed. Please retry.'));
+  xhr.onabort=()=>reject(new Error('Upload cancelled.'));
+  xhr.send(file);
+ });
+}
+el('upload').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const file=el('file').files[0];
+ if(!file||!file.size||file.size>MAX){el('status').textContent='Select a non-empty video no larger than 500 MiB.';return;}
+ el('result').hidden=true;el('submit').disabled=true;el('file').disabled=true;el('password').disabled=true;el('progress').hidden=false;el('progress').value=0;el('status').textContent='Preparing upload…';
+ try{
+  const response=await fetch('/api/video-upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:el('password').value,name:file.name,size:file.size})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'Upload service unavailable (HTTP '+response.status+').');
+  el('status').textContent='Uploading…';
+  await transfer(data.uploadUrl,file);
+  const watch=new URL('/watch/'+data.id,location.origin).href;
+  el('watch').value=watch;el('direct').value=data.publicUrl;el('preview').href=watch;
+  el('progress').value=100;el('status').textContent='Upload complete.';el('result').hidden=false;
+ }catch(error){el('status').textContent=error.message||'Upload failed.';}
+ finally{el('submit').disabled=false;el('file').disabled=false;el('password').disabled=false;}
+});
+for(const button of document.querySelectorAll('[data-copy]')){
+ button.addEventListener('click',async()=>{
+  const field=el(button.dataset.copy);
+  try{await navigator.clipboard.writeText(field.value);button.textContent='Copied!';setTimeout(()=>button.textContent='Copy',1500);}
+  catch{field.focus();field.select();el('status').textContent='Link selected. Press Ctrl+C or use your device’s copy command.';}
+ });
+}
+</script>
+</body>
+</html>
