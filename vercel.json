@@ -60,6 +60,13 @@
     {
       "src": "api/video-upload.js",
       "use": "@vercel/node"
+    },
+    {
+      "src": "package.json",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "dist"
+      }
     }
   ],
   "routes": [
@@ -126,6 +133,10 @@
     {
       "src": "/api/video-upload",
       "dest": "/api/video-upload.js"
+    },
+    {
+      "src": "/video-uploader.js",
+      "dest": "/video-uploader.js"
     }
   ]
 }
